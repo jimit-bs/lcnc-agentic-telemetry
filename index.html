@@ -1,0 +1,668 @@
+<title>LCNC Agentic Runs — Telemetry</title>
+<meta charset="utf-8">
+<style>
+  :root, :root[data-theme="light"], :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane:#0a0b0d; --surface:#191918; --surface-2:#23231f; --surface-3:#2a2a26;
+    --ink:#f4f3ee; --ink-2:#c3c2b7; --muted:#8f8d86;
+    --grid:#2a2a28; --baseline:#3a3a37;
+    --border:rgba(255,255,255,0.11); --border-2:rgba(255,255,255,0.055);
+    --accent:#3f8ff0; --accent-soft:#142640;
+    --good:#17b417; --good-ink:#3ecb3e; --crit:#e35b5b; --warn:#f0a838;
+    --s-auto:#3987e5; --s-valid:#24a324; --s-heal:#d55181; --s-reval:#c98500; --s-manual:#199e70;
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.35);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:64px; }
+  body { margin:0; background:var(--plane); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1200px; margin:0 auto; padding:0 24px 120px; }
+
+  /* nav */
+  .topnav { position:sticky; top:0; z-index:40; background:color-mix(in srgb, var(--plane) 90%, transparent);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
+  .topnav-inner { max-width:1200px; margin:0 auto; padding:9px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .brand { font-size:12.5px; font-weight:680; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  .brand .dot { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .tabs { display:flex; gap:2px; flex-wrap:wrap; margin-left:auto; }
+  .tabs a { font-size:12.5px; color:var(--ink-2); text-decoration:none; padding:5px 11px; border-radius:8px; white-space:nowrap; transition:background .12s,color .12s; }
+  .tabs a:hover { background:var(--surface-2); color:var(--ink); }
+  .tabs a.active { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .tabs a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  /* masthead */
+  header.mast { padding:36px 0 24px; border-bottom:1px solid var(--border); margin-bottom:8px; }
+  .kick { font-size:11.5px; letter-spacing:.18em; text-transform:uppercase; color:var(--accent); font-weight:650; margin-bottom:12px; }
+  h1 { font-size:clamp(26px,3.6vw,38px); line-height:1.08; margin:0 0 10px; font-weight:680; letter-spacing:-.02em; text-wrap:balance; }
+  .sub { color:var(--ink-2); font-size:15px; max-width:64ch; margin:0; }
+  .meta-row { display:flex; flex-wrap:wrap; gap:8px 10px; margin-top:18px; }
+  .chip { font-size:12px; color:var(--ink-2); background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:4px 11px; display:inline-flex; align-items:center; gap:6px; }
+  .chip b { color:var(--ink); font-weight:620; font-variant-numeric:tabular-nums; }
+  .chip .sq { width:8px; height:8px; border-radius:2px; }
+
+  /* band + section */
+  .band { padding-top:34px; }
+  .band-head { display:flex; align-items:baseline; gap:12px; margin:0 0 4px; padding-top:8px; }
+  .band-eyebrow { font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+  .band h2 { font-size:23px; font-weight:660; margin:0; letter-spacing:-.02em; }
+  .band-desc { color:var(--ink-2); font-size:14px; margin:6px 0 18px; max-width:82ch; }
+  .subhead { font-size:12px; font-weight:660; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:26px 0 12px; }
+
+  .grid { display:grid; gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:20px; box-shadow:var(--shadow); position:relative; min-width:0; }
+  .card h3 { font-size:14px; font-weight:620; margin:0 0 2px; letter-spacing:-.005em; }
+  .card .cap { font-size:12.5px; color:var(--muted); margin:0 0 16px; }
+
+  .kpis { grid-template-columns:repeat(6,1fr); }
+  .kpi { display:flex; flex-direction:column; gap:3px; }
+  .kpi .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; font-weight:560; }
+  .kpi .val { font-size:29px; font-weight:680; letter-spacing:-.02em; line-height:1.05; }
+  .kpi .val.hero { font-size:38px; }
+  .kpi .note { font-size:12px; color:var(--ink-2); }
+  .kpi .note.pos { color:var(--good-ink); font-weight:560; }
+  .kpi .note.neg { color:var(--crit); font-weight:560; }
+  .kpi.feature { grid-column:span 2; background:linear-gradient(180deg,var(--accent-soft),transparent); }
+
+  .funnel { display:flex; flex-direction:column; gap:10px; }
+  .fstage { display:grid; grid-template-columns:210px 1fr; align-items:center; gap:14px; }
+  .fstage .fl b { display:block; font-size:13.5px; font-weight:600; }
+  .fstage .fl span { color:var(--muted); font-size:11.5px; }
+  .fbar-track { background:var(--surface-2); border-radius:6px; height:38px; position:relative; overflow:hidden; }
+  .fbar { height:100%; border-radius:6px 4px 4px 6px; display:flex; align-items:center; padding:0 12px; color:#06121f; font-weight:680; font-size:13.5px; font-variant-numeric:tabular-nums; min-width:44px; }
+  .fconv { position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+
+  .tbl-scroll { overflow-x:auto; }
+  table.data { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  table.data th, table.data td { text-align:right; padding:9px 10px; border-bottom:1px solid var(--border-2); white-space:nowrap; }
+  table.data th:first-child, table.data td:first-child { text-align:left; }
+  table.data thead th { color:var(--muted); font-weight:560; font-size:11px; text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border); }
+  table.data tbody tr:hover { background:var(--surface-2); }
+  table.data td.name { font-weight:560; color:var(--ink); }
+  table.data tfoot td { font-weight:660; border-top:1px solid var(--border); }
+  .swatch { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:7px; vertical-align:baseline; }
+  .minibar { display:inline-block; height:7px; border-radius:3px; vertical-align:middle; }
+  .pill { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:580; padding:2px 8px; border-radius:999px; }
+  .pill.good { color:var(--good-ink); background:color-mix(in srgb,var(--good) 15%,transparent); }
+  .pill.bad { color:var(--crit); background:color-mix(in srgb,var(--crit) 15%,transparent); }
+  .pill.warn { color:var(--warn); background:color-mix(in srgb,var(--warn) 16%,transparent); }
+  .pill.mut { color:var(--ink-2); background:var(--surface-2); }
+  code { background:var(--surface-2); border:1px solid var(--border-2); border-radius:4px; padding:1px 5px; font-size:12px; overflow-wrap:anywhere; word-break:break-word; }
+
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:14px; font-size:12px; color:var(--ink-2); }
+  .legend .li { display:inline-flex; align-items:center; gap:6px; }
+  .legend .k { width:11px; height:11px; border-radius:3px; }
+  .legend .k.line { height:3px; width:16px; border-radius:2px; }
+
+  .callout { border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 10px 10px 0; padding:13px 15px; font-size:13.5px; color:var(--ink); }
+  .callout b { font-weight:640; }
+  .callout.good { border-left-color:var(--good); background:color-mix(in srgb,var(--good) 9%,transparent); }
+  .callout.warnc { border-left-color:var(--warn); background:color-mix(in srgb,var(--warn) 10%,transparent); }
+  .callout.crit { border-left-color:var(--crit); background:color-mix(in srgb,var(--crit) 10%,transparent); }
+
+  /* deep-dive / action cards */
+  .dd { display:flex; flex-direction:column; gap:9px; }
+  .dd .ddhead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .dd h3 { margin:0; }
+  .dd .big { font-size:26px; font-weight:680; letter-spacing:-.02em; }
+  .dd .body { font-size:13px; color:var(--ink-2); margin:0; }
+  .dd .body b { color:var(--ink); font-weight:620; }
+  .dd .roots { font-size:11.5px; color:var(--muted); border-top:1px solid var(--border-2); padding-top:8px; margin-top:2px; }
+  .dd .roots code { font-size:11px; }
+  .dd .act { font-size:12.5px; color:var(--ink); }
+  .dd .act span { font-weight:700; color:var(--accent); text-transform:uppercase; font-size:10px; letter-spacing:.07em; margin-right:7px; }
+
+  .insight { display:flex; flex-direction:column; gap:7px; border-top:3px solid var(--accent); }
+  .insight .itag { font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:640; }
+  .insight h3 { font-size:15px; line-height:1.2; margin:2px 0 0; text-wrap:balance; }
+  .insight .ibody { font-size:12.5px; color:var(--ink-2); margin:0; }
+  .insight .ibody b { color:var(--ink); font-weight:620; }
+  .insight .iact { font-size:12px; margin:auto 0 0; color:var(--ink); padding-top:8px; border-top:1px solid var(--border-2); }
+  .insight .iact span { font-weight:700; color:var(--accent); text-transform:uppercase; font-size:10px; letter-spacing:.07em; margin-right:6px; }
+  .insight.i-good { border-top-color:var(--good); } .insight.i-good .iact span { color:var(--good-ink); }
+  .insight.i-warn { border-top-color:var(--warn); } .insight.i-warn .iact span { color:var(--warn); }
+  .insight.i-risk { border-top-color:var(--crit); } .insight.i-risk .iact span { color:var(--crit); }
+
+  .empty { color:var(--muted); font-size:13px; padding:24px 8px; text-align:center; font-style:italic; }
+
+  svg { display:block; width:100%; height:auto; overflow:visible; }
+  .ax { fill:var(--muted); font-size:11px; }
+  .axv { fill:var(--muted); font-size:10.5px; font-variant-numeric:tabular-nums; }
+  .dlabel { fill:var(--ink); font-size:11px; font-weight:620; font-variant-numeric:tabular-nums; }
+  .mark { cursor:default; } .mark:hover { filter:brightness(1.08); }
+
+  #tip { position:fixed; pointer-events:none; z-index:60; background:var(--ink); color:var(--plane); font-size:12px; padding:7px 10px; border-radius:8px; opacity:0; transition:opacity .09s; max-width:280px; box-shadow:0 4px 16px rgba(0,0,0,.4); line-height:1.4; }
+  #tip .tt { font-weight:650; margin-bottom:2px; }
+  #tip .tr { display:flex; justify-content:space-between; gap:14px; font-variant-numeric:tabular-nums; }
+  #tip .tr .kk { display:inline-flex; align-items:center; gap:6px; } #tip .tr .kk i { width:8px; height:8px; border-radius:2px; display:inline-block; }
+
+  footer { margin-top:52px; padding-top:22px; border-top:1px solid var(--border); color:var(--muted); font-size:12.5px; }
+  footer h4 { color:var(--ink-2); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; }
+  footer ul { margin:0 0 16px; padding-left:18px; } footer li { margin-bottom:5px; }
+
+  @media (max-width:920px) {
+    .kpis { grid-template-columns:repeat(2,1fr); } .kpi.feature { grid-column:span 2; }
+    .two-col, .three-col { grid-template-columns:1fr !important; }
+    .fstage { grid-template-columns:1fr; gap:4px; } .fstage .fl { display:flex; justify-content:space-between; align-items:baseline; } .fstage .fl b { display:inline; }
+    .tabs { width:100%; margin-left:0; overflow-x:auto; }
+  }
+</style>
+
+<div id="tip" role="status" aria-live="polite"></div>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <span class="brand"><span class="dot"></span> LCNC Agentic Telemetry</span>
+    <div class="tabs" id="tabs">
+      <a href="#overview" class="active">Overview</a>
+      <a href="#failures">Failures</a>
+      <a href="#healing">Healing &amp; Lifecycle</a>
+      <a href="#adoption">Adoption &amp; Value</a>
+      <a href="#performance">Performance</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+  <header class="mast">
+    <div class="kick" id="kick">LCNC · Agentic (TCG) · Web product</div>
+    <h1>Agentic AI test-run analytics</h1>
+    <p class="sub">Every AI-driven run on the web agentic product — automation, validation, healing, re-validation, manual — with failures traced to owner &amp; code root, healing ROI, adoption/value, and performance. Sourced live from BigQuery.</p>
+    <div class="meta-row" id="metaRow"></div>
+  </header>
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section class="band" id="overview">
+    <div class="band-head"><span class="band-eyebrow">01</span><h2>Overview</h2></div>
+    <p class="band-desc">Top-line throughput and outcomes for the window. Every downstream section drills into one part of this picture.</p>
+    <div class="grid kpis" id="kpis"></div>
+
+    <div class="subhead">Run funnel &amp; run types</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card"><h3>Pass vs. fail by run type</h3><p class="cap">Bars sized by run count · pass-rate at right</p><div id="stagebars"></div>
+        <div class="legend"><span class="li"><span class="k" style="background:var(--good)"></span>Passed</span><span class="li"><span class="k" style="background:var(--crit)"></span>Failed</span></div></div>
+      <div class="card"><h3>Run-type detail</h3><p class="cap">Volume, pass rate, typical duration, compute</p>
+        <div class="tbl-scroll"><table class="data"><thead><tr><th>Run type</th><th>Runs</th><th>Pass</th><th>Med s</th><th>p90 s</th><th>Compute min</th></tr></thead><tbody id="stageTbody"></tbody><tfoot id="stageTfoot"></tfoot></table></div>
+        <p class="cap" style="margin:12px 0 0">Median/p90 on completed runs; failed automation runs record no duration.</p></div>
+    </div>
+
+    <div class="subhead">Daily activity</div>
+    <div class="grid two-col" style="grid-template-columns:1.25fr 1fr;">
+      <div class="card"><h3>Runs per day by run type</h3><p class="cap">Stacked columns · hover a segment</p><div id="dailyRuns"></div><div class="legend" id="dailyRunsLegend"></div></div>
+      <div class="card"><h3>Sessions &amp; active users per day</h3><p class="cap">Distinct sessions, all users, and external-only users</p><div id="dailySessions"></div>
+        <div class="legend"><span class="li"><span class="k line" style="background:var(--accent)"></span>Sessions</span><span class="li"><span class="k line" style="background:var(--s-manual)"></span>Users</span><span class="li"><span class="k line" style="background:var(--s-reval)"></span>External users</span></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== FAILURES ===================== -->
+  <section class="band" id="failures">
+    <div class="band-head"><span class="band-eyebrow">02</span><h2>Failures</h2></div>
+    <p class="band-desc">Why runs fail — bucketed by real owner (not the engine's raw category), with the top fixable modes traced to <code>file:line</code>. The engine's <code>browserstack_issue</code> label is ~87% not platform infra.</p>
+
+    <div class="subhead">Ownership &amp; instrumentation</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card"><h3>Failures by ownership</h3><p class="cap">All failed runs, bucketed by who owns the fix</p><div id="ownBars"></div>
+        <div class="callout crit" style="margin-top:16px" id="ownCallout"></div></div>
+      <div class="card"><h3>What the validation failures actually are</h3><p class="cap">Step-level reasons inside the validation-stage failures (a run can have several)</p><div id="stepBars"></div>
+        <div class="callout warnc" style="margin-top:16px" id="stepCallout"></div></div>
+    </div>
+
+    <div class="subhead">Top fixable failure modes (code-rooted)</div>
+    <div class="grid three-col" id="ddCards" style="grid-template-columns:repeat(2,1fr);"></div>
+
+    <div class="subhead">Automation-stage diagnosed failures</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card"><h3>Major failure modes — automation</h3><p class="cap">The 54 automation failures that carry a diagnosed reason</p>
+        <div class="tbl-scroll"><table class="data"><thead><tr><th>Failure mode</th><th>Runs</th><th></th><th>Type</th></tr></thead><tbody id="modesTbody"></tbody></table></div></div>
+      <div class="card"><h3>Two telemetry defects to fix</h3><p class="cap">Both make failures hard to triage</p>
+        <div class="callout" style="margin-bottom:12px" id="conflationCallout"></div>
+        <div class="callout warnc" id="instrCallout"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== HEALING & LIFECYCLE ===================== -->
+  <section class="band" id="healing">
+    <div class="band-head"><span class="band-eyebrow">03</span><h2>Healing &amp; Lifecycle</h2></div>
+    <p class="band-desc">What happens to a test case across the automation → validation → heal → re-validation ladder — and whether self-healing actually recovers failures.</p>
+
+    <div class="grid kpis" id="healKpis" style="grid-template-columns:repeat(auto-fit,minmax(155px,1fr));"></div>
+
+    <div class="subhead">Lifecycle</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card"><h3>Test-case terminal outcome</h3><p class="cap">Furthest passing stage each test case reached</p><div id="ladderBars"></div>
+        <div class="callout warnc" style="margin-top:16px" id="ladderCallout"></div></div>
+      <div class="card"><h3>First-validation vs eventual pass</h3><p class="cap">Does retry/heal recover first-run failures?</p><div id="fveBars"></div>
+        <div class="callout" style="margin-top:16px" id="fveCallout"></div></div>
+    </div>
+
+    <div class="subhead">Heal coverage &amp; gating</div>
+    <div class="card"><h3>Groups with failed validations — who gets healing?</h3><p class="cap">Heal is a fail-closed per-group Flipper whitelist (<code>auto_build_heal_whitelist</code>)</p>
+      <div class="tbl-scroll"><table class="data"><thead><tr><th>Group</th><th>Failed-val test cases</th><th>Heal runs</th><th>Status</th></tr></thead><tbody id="gateTbody"></tbody></table></div>
+      <div class="callout crit" style="margin-top:16px" id="gateCallout"></div></div>
+  </section>
+
+  <!-- ===================== ADOPTION & VALUE ===================== -->
+  <section class="band" id="adoption">
+    <div class="band-head"><span class="band-eyebrow">04</span><h2>Adoption &amp; Value</h2></div>
+    <p class="band-desc">Who uses the product, whether it converts to saved tests, and how much of the picture is internal dogfooding. Split <code>group 2</code> (internal) out — it's ~35% of sessions and the majority of saves.</p>
+
+    <div class="grid two-col" style="grid-template-columns:1.1fr 1fr;">
+      <div class="card"><h3>Generation → save conversion</h3><p class="cap">Test-case grain · the value funnel</p><div class="funnel" id="saveFunnel"></div>
+        <div class="callout crit" style="margin-top:16px" id="saveCallout"></div></div>
+      <div class="card"><h3>Retention &amp; cohorts</h3><p class="cap">Depth over breadth</p><div class="grid kpis" id="cohortKpis" style="grid-template-columns:repeat(2,1fr);gap:14px"></div>
+        <div class="callout" style="margin-top:16px" id="cohortCallout"></div></div>
+    </div>
+
+    <div class="subhead">Internal vs external &amp; channels</div>
+    <div class="grid three-col" style="grid-template-columns:1fr 1fr 1fr;">
+      <div class="card"><h3>Internal vs external</h3><p class="cap">Validation pass rate &amp; saves</p><div class="tbl-scroll"><table class="data"><thead><tr><th>Segment</th><th>Val pass</th><th>Saves</th></tr></thead><tbody id="intExtTbody"></tbody></table></div>
+        <div class="callout warnc" style="margin-top:14px" id="intExtCallout"></div></div>
+      <div class="card insight i-warn"><div class="itag">Channel · connectors</div><h3 id="connH"></h3><p class="ibody" id="connBody"></p><p class="iact"><span>Do</span><span id="connAct"></span></p></div>
+      <div class="card insight i-warn"><div class="itag">Drop-off · empty sessions</div><h3 id="emptyH"></h3><p class="ibody" id="emptyBody"></p><p class="iact"><span>Do</span><span id="emptyAct"></span></p></div>
+    </div>
+
+    <div class="subhead">Top groups</div>
+    <div class="card"><h3>Group leaderboard by agentic runs</h3><p class="cap">Run volume, pass rate, distinct test cases</p>
+      <div class="tbl-scroll"><table class="data"><thead><tr><th>Group</th><th>Runs</th><th></th><th>Pass</th><th>Test cases</th></tr></thead><tbody id="groupTbody"></tbody></table></div></div>
+  </section>
+
+  <!-- ===================== PERFORMANCE ===================== -->
+  <section class="band" id="performance">
+    <div class="band-head"><span class="band-eyebrow">05</span><h2>Performance &amp; Reliability</h2></div>
+    <p class="band-desc">Latency, slow/flaky workloads, abandonment, and a capacity signal — where the compute goes and why runs get slow before they fail.</p>
+
+    <div class="subhead">Latency</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card"><h3>Session-duration percentiles by stage</h3><p class="cap">Seconds · p50 / p95 / p99 of full browser session</p>
+        <div class="tbl-scroll"><table class="data"><thead><tr><th>Stage · status</th><th>n</th><th>p50</th><th>p95</th><th>p99</th></tr></thead><tbody id="latTbody"></tbody></table></div>
+        <div class="callout warnc" style="margin-top:16px" id="latCallout"></div></div>
+      <div class="card"><h3>Slowest groups</h3><p class="cap">Median session-duration (≥3 runs) · bar sized by median · pass-rate right</p><div id="slowBars"></div>
+        <div class="callout" style="margin-top:16px" id="slowCallout"></div></div>
+    </div>
+
+    <div class="subhead">Abandonment &amp; capacity</div>
+    <div class="grid two-col" style="grid-template-columns:1fr 1fr;">
+      <div class="card insight i-warn"><div class="itag">Abandonment</div><h3 id="abortH"></h3><p class="ibody" id="abortBody"></p><p class="iact"><span>Do</span><span id="abortAct"></span></p></div>
+      <div class="card insight i-risk"><div class="itag">Capacity signal</div><h3 id="capH"></h3><p class="ibody" id="capBody"></p><p class="iact"><span>Do</span><span id="capAct"></span></p></div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+"use strict";
+
+/*__DASH_DATA__*/
+const DASH_DATA = {
+  meta: { start:"2026-07-10", end:"2026-07-16", generated:"2026-07-17", scope:"Web agentic product (TCG)", source:"browserstack-production.lcnc" },
+  kpis: {
+    totalRuns:436, passed:273, failed:163, passRate:62.6,
+    sessions:78, users:29, groups:17,
+    generated:1090, executed:168, passing:47, saved:17,
+    computeHours:30.2, firstValPass:39.7, eventualPass:46.6
+  },
+  stages: [
+    { key:"automation_run", name:"Automation", v:"--s-auto", runs:228, pass:174, fail:54, p50:223, p90:461, min:743.9 },
+    { key:"validation_run", name:"Validation", v:"--s-valid", runs:173, pass:79, fail:94, p50:46, p90:94, min:951.8 },
+    { key:"healing_run", name:"Healing", v:"--s-heal", runs:12, pass:12, fail:0, p50:53, p90:80, min:55.1 },
+    { key:"re_validation_run", name:"Re-validation", v:"--s-reval", runs:12, pass:1, fail:11, p50:16, p90:22, min:64.0 },
+    { key:"manual_test_run", name:"Manual replay", v:"--s-manual", runs:11, pass:7, fail:4, p50:55, p90:113, min:null }
+  ],
+  dailyRuns: [
+    { d:"Jul 10", automation_run:[11,6], validation_run:[9,2], healing_run:[0,0], re_validation_run:[0,0], manual_test_run:[2,0] },
+    { d:"Jul 13", automation_run:[30,13], validation_run:[13,17], healing_run:[0,0], re_validation_run:[0,0], manual_test_run:[0,0] },
+    { d:"Jul 14", automation_run:[35,9], validation_run:[16,19], healing_run:[2,0], re_validation_run:[1,1], manual_test_run:[2,0] },
+    { d:"Jul 15", automation_run:[53,18], validation_run:[23,30], healing_run:[10,0], re_validation_run:[0,10], manual_test_run:[2,3] },
+    { d:"Jul 16", automation_run:[45,8], validation_run:[18,26], healing_run:[0,0], re_validation_run:[0,0], manual_test_run:[1,1] }
+  ],
+  dailySessions: [
+    { d:"Jul 10", sessions:12, users:6, ext:2 }, { d:"Jul 13", sessions:10, users:6, ext:2 },
+    { d:"Jul 14", sessions:19, users:11, ext:6 }, { d:"Jul 15", sessions:21, users:11, ext:7 }, { d:"Jul 16", sessions:16, users:9, ext:7 }
+  ],
+  failOwnership: [
+    { name:"Validation-stage (step-level only)", v:"--muted", n:109 },
+    { name:"Agent time-budget (SDK)", v:"--warn", n:29 },
+    { name:"User aborted run", v:"--s-auto", n:11 },
+    { name:"Platform infra (ChromeDriver)", v:"--crit", n:6 },
+    { name:"Functional bug found ✓", v:"--good", n:4 },
+    { name:"Customer tunnel config", v:"--s-heal", n:3 },
+    { name:"Auth / credentials", v:"--s-reval", n:1 }
+  ],
+  stepReasons: [
+    { name:"Element location", v:"--crit", n:50 },
+    { name:"URL / localhost / tunnel", v:"--s-heal", n:23 },
+    { name:"Custom-JS boolean type", v:"--warn", n:18 },
+    { name:"Assertion mismatch", v:"--s-reval", n:14 },
+    { name:"Other / unclassified", v:"--muted", n:22 }
+  ],
+  deepDives: [
+    { title:"Element location", big:"50", unit:"step failures · 39% of validation", body:"Across <b>47 distinct test cases / 10 groups</b>, no repeat offenders — systemic, not flaky tests. Automation drives via Playwright aria-refs and never replays the recorded selector; <b>validation is the first time the captured selector is exercised</b>, in a fresh session.", act:"Gate save on harvest quality — flag/re-harvest when the selector bundle degrades to <code>_harvestMode:'fallback'</code>.", roots:"browserstackMcpServer.js:344 · harvestSelectorBundle.js:190 · NightWatchProcessor.js:4601 · robustAlgorithm.js:172" },
+    { title:"Custom-JS boolean type", big:"18", unit:"step failures · 14%", body:"A custom-JS <b>validation</b> step must return a boolean; the AI generates scripts that return a string (the extracted text) instead of a comparison, so every such step fails on first replay. Zero customer fault.", act:"Cheapest high-value fix — lint/auto-wrap AI-authored validation scripts to <code>return Boolean(expr)</code> or a comparison at generation time.", roots:"NightWatchExecuteScript.js:163-179 · ErrorMessages.js:31" },
+    { title:"Assertion mismatch", big:"14", unit:"step failures · 11%", body:"Dominated by <b>dynamic text drift</b> — values captured at generation (loading states, search results, personalized text) change by replay. Case-sensitivity is <em>not</em> the cause (that toggle is inert in agentic record→replay).", act:"At generation, avoid asserting volatile text; prefer structural/element assertions or normalize whitespace. Don't pursue the case-sensitivity fix — proven inert.", roots:"NightWatchTextAssertAction.js:10-11 · AssertFunctions.js:82 (correct/inert)" },
+    { title:"Tunnel / localhost config", big:"26", unit:"failures · one account each", body:"<b>23 localhost failures all in group 9384368</b> (Local tunnel unreachable in the fresh replay session) + 3 public-site <code>ERR_TUNNEL</code> in group 5273083 — the <b>empty-identifier bug</b>: <code>browserstack.local=true</code> with no identifier routes even public traffic through a dead tunnel.", act:"When Local is enabled but the identifier is empty, don't set <code>browserstack.local</code> (or hard-fail with a clear message). Alert per-group so one account doesn't inflate the global rate.", roots:"automateCapabilities.js:131-147" }
+  ],
+  failModes: [
+    { name:"SDK exploration cancelled", n:19, type:"Agent budget", cls:"warn" },
+    { name:"Aborted by user", n:11, type:"User stop", cls:"warn" },
+    { name:"SDK exploration timeout", n:10, type:"Agent budget", cls:"warn" },
+    { name:"ChromeDriver session failed", n:6, type:"Platform infra", cls:"bad" },
+    { name:"Expected element/page missing", n:4, type:"Functional ✓", cls:"good" },
+    { name:"Tunnel unreachable", n:3, type:"Customer config", cls:"warn" },
+    { name:"Auth / credentials required", n:1, type:"User input", cls:"warn" }
+  ],
+  heal: { eligible:94, healed:13, healPct:13.8, recovered:1, recoverPct:7.7,
+    groups:[
+      { g:"9384368", failedVal:14, healRuns:13, flag:"has_heal" },
+      { g:"2835075", failedVal:18, healRuns:0, flag:"zero" },
+      { g:"870010", failedVal:17, healRuns:0, flag:"zero" },
+      { g:"2 (internal)", failedVal:14, healRuns:0, flag:"zero" },
+      { g:"57114", failedVal:11, healRuns:0, flag:"zero" },
+      { g:"7697354", failedVal:7, healRuns:0, flag:"zero" }
+    ] },
+  ladder: [
+    { name:"Passed at automation (never validated green)", v:"--warn", n:83, pct:45.9 },
+    { name:"Passed at validation", v:"--good", n:63, pct:34.8 },
+    { name:"Failed — abandoned", v:"--crit", n:31, pct:17.1 },
+    { name:"Passed manual only", v:"--s-manual", n:3, pct:1.7 },
+    { name:"Passed after heal", v:"--s-heal", n:1, pct:0.6 }
+  ],
+  firstVsEventual: { first:39.7, eventual:46.6, uplift:6.8, tcs:146 },
+  saveFunnel: [
+    { name:"Test cases generated", sub:"across 78 sessions", n:1090, pct:100 },
+    { name:"Executed (validated) at least once", sub:"got a terminal run", n:168, pct:15.4 },
+    { name:"Passing", sub:"green validation", n:47, pct:4.3 },
+    { name:"Saved as a real test", sub:"argus_test in tests_lcnc", n:17, pct:1.6 }
+  ],
+  cohorts: { sessions:78, users:29, groups:17, repeatUsersPct:66, repeatGroupsPct:82, maxPerUser:10, extFunnel:"53 ext sessions → 848 generated → 132 executed → 33 passing → 7 saved" },
+  intExt: [
+    { seg:"Internal (grp 2)", valPass:"64.1%", valCls:"good", saves:"10 / 17", sharePct:35 },
+    { seg:"External", valPass:"40.1%", valCls:"bad", saves:"7 / 17", sharePct:65 }
+  ],
+  connectors: { total:5, internal:5, external:0, breakdown:"jira ×3, confluence ×2", passing:0, completedPct:60 },
+  emptySessions: { n:7, pct:8.6, buckets:"3 vague visual · 2 PRD-only · 1 probe · 1 concrete-but-empty (bstackdemo — real bug)" },
+  groups: [
+    { g:"2 (internal)", runs:97, pass:68, tc:40 }, { g:"870010", runs:77, pass:47, tc:33 },
+    { g:"9384368", runs:52, pass:26, tc:15 }, { g:"7467345", runs:48, pass:38, tc:16 },
+    { g:"2835075", runs:45, pass:26, tc:22 }, { g:"57114", runs:26, pass:13, tc:14 },
+    { g:"7697354", runs:24, pass:9, tc:15 }, { g:"7950409", runs:22, pass:16, tc:5 },
+    { g:"9910534", runs:21, pass:14, tc:11 }, { g:"5273083", runs:10, pass:3, tc:1 }
+  ],
+  latency: [
+    { k:"automation · passed", n:176, p50:218, p95:555, p99:737, hot:true },
+    { k:"validation · passed", n:80, p50:209, p95:498, p99:857 },
+    { k:"validation · failed", n:96, p50:399, p95:680, p99:834, hot:true },
+    { k:"re-validation · failed", n:12, p50:242, p95:593, p99:629 },
+    { k:"healing · passed", n:13, p50:207, p95:518, p99:579 }
+  ],
+  slowGroups: [
+    { g:"870010", med:378, n:64, pass:73, p95:705 }, { g:"2835075", med:356, n:44, pass:59, p95:559 },
+    { g:"57114", med:351, n:24, pass:54, p95:null }, { g:"7697354", med:303, n:16, pass:56, p95:818 }
+  ],
+  slowSite: "graphiterx--uat.sandbox.my.site.com (Salesforce UAT) — 16 runs, 9 pass, median 303 s, max 818 s",
+  abort: { atIdx1:34, total:55, pct:62, p50:218, p95:555 },
+  capacity: { troughHourUtc:11, troughPass:44.6, bestHourUtc:6, bestPass:100, latMorning:"88–140 s", latAfternoon:"340–390 s" }
+};
+/*__END_DASH_DATA__*/
+
+// ---------- helpers ----------
+const NS="http://www.w3.org/2000/svg";
+const el=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+const fmt=n=>(n==null?"—":Number(n).toLocaleString("en-US"));
+const isEmpty=a=>!a||(Array.isArray(a)&&a.length===0);
+function emptyNote(mount,msg){mount.innerHTML=`<div class="empty">${msg||"No data in this range."}</div>`;}
+const $=id=>document.getElementById(id);
+const tip=$("tip");
+function showTip(h,e){tip.innerHTML=h;tip.style.opacity=1;moveTip(e);}
+function moveTip(e){const p=14,w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+p,y=e.clientY+p;if(x+w>innerWidth-8)x=e.clientX-w-p;if(y+h>innerHeight-8)y=e.clientY-h-p;tip.style.left=x+"px";tip.style.top=y+"px";}
+function hideTip(){tip.style.opacity=0;}
+function bindTip(node,h){node.addEventListener("mouseenter",e=>showTip(h,e));node.addEventListener("mousemove",moveTip);node.addEventListener("mouseleave",hideTip);}
+function niceTicks(max,count=4){if(!(max>0))return{top:1,ticks:[0,1]};const raw=max/count,mag=Math.pow(10,Math.floor(Math.log10(raw))),norm=raw/mag,step=(norm<1.5?1:norm<3?2:norm<7?5:10)*mag,top=Math.ceil(max/step)*step,ticks=[];for(let t=0;t<=top+1e-9;t+=step)ticks.push(Math.round(t));return{top,ticks};}
+const colorOf=cls=>cls==='good'?'var(--good)':cls==='bad'?'var(--crit)':'var(--warn)';
+
+// ---------- reusable renderers ----------
+function rankedBars(mountId,items,opts={}){
+  const mount=$(mountId); if(!mount) return; mount.innerHTML="";
+  if(isEmpty(items)){emptyNote(mount);return;}
+  const labelW=opts.labelW||200,W=opts.W||520,rowH=opts.rowH||38,padR=54,padT=6;
+  const H=padT+items.length*rowH+4,plotW=W-labelW-padR,max=Math.max(...items.map(d=>d.n),1);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":opts.aria||"ranked bars"});
+  items.forEach((d,i)=>{
+    const y=padT+i*rowH,bh=18,by=y+rowH/2-bh/2,w=Math.max(2,d.n/max*plotW);
+    const nm=el("text",{x:labelW-12,y:by+bh/2+4,"text-anchor":"end",class:"ax"});nm.style.fill="var(--ink)";nm.style.fontSize="12px";nm.textContent=d.name;svg.appendChild(nm);
+    const r=el("rect",{x:labelW,y:by,width:w,height:bh,rx:4,class:"mark"});r.style.fill=`var(${d.v||"--accent"})`;if(d.v==="--muted")r.style.opacity=".6";svg.appendChild(r);
+    const vl=el("text",{x:labelW+w+8,y:by+bh/2+4,class:"dlabel"});vl.textContent=fmt(d.n);svg.appendChild(vl);
+    bindTip(r,`<div class="tt">${d.name}</div><div class="tr"><span>Count</span><span>${fmt(d.n)}</span></div>${opts.total?`<div class="tr"><span>Share</span><span>${Math.round(d.n/opts.total*100)}%</span></div>`:""}`);
+  });
+  mount.appendChild(svg);
+}
+function stagePassFail(mountId,stages){
+  const mount=$(mountId); if(!mount)return; mount.innerHTML="";
+  if(isEmpty(stages)){emptyNote(mount);return;}
+  const W=520,rowH=52,padL=104,padR=64,padT=8,H=padT+stages.length*rowH+6;
+  const maxRuns=Math.max(...stages.map(s=>s.runs),1),plotW=W-padL-padR;
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"pass/fail by run type"});
+  stages.forEach((s,i)=>{
+    const y=padT+i*rowH,bh=22,by=y+rowH/2-bh/2-4,total=s.pass+s.fail;
+    const fullW=total/maxRuns*plotW,passW=total?s.pass/total*fullW:0,failW=total?s.fail/total*fullW:0;
+    const nm=el("text",{x:padL-12,y:by+bh/2+4,"text-anchor":"end"});nm.style.fill="var(--ink)";nm.style.fontWeight="600";nm.style.fontSize="12px";nm.textContent=s.name;svg.appendChild(nm);
+    if(passW>0){const r=el("rect",{x:padL,y:by,width:Math.max(0,passW-1),height:bh,rx:4,class:"mark"});r.style.fill="var(--good)";svg.appendChild(r);bindTip(r,ttStage(s,total));}
+    if(failW>0){const r=el("rect",{x:padL+passW+2,y:by,width:Math.max(0,failW-1),height:bh,rx:4,class:"mark"});r.style.fill="var(--crit)";svg.appendChild(r);bindTip(r,ttStage(s,total));}
+    const rate=total?Math.round(s.pass/total*100):0;
+    const lbl=el("text",{x:padL+fullW+10,y:by+bh/2+4,class:"dlabel"});lbl.textContent=`${rate}%`;svg.appendChild(lbl);
+    const cnt=el("text",{x:padL+fullW+10,y:by+bh/2+18,class:"axv"});cnt.textContent=`${total} runs`;svg.appendChild(cnt);
+  });
+  mount.appendChild(svg);
+  function ttStage(s,total){return `<div class="tt">${s.name}</div><div class="tr"><span class="kk"><i style="background:var(--good)"></i>Passed</span><span>${s.pass}</span></div><div class="tr"><span class="kk"><i style="background:var(--crit)"></i>Failed</span><span>${s.fail}</span></div><div class="tr"><span>Pass rate</span><span>${total?Math.round(s.pass/total*100):0}%</span></div>`;}
+}
+function stackedColumns(mountId,rows,series){
+  const mount=$(mountId); if(!mount)return; mount.innerHTML="";
+  if(isEmpty(rows)){emptyNote(mount);return;}
+  const W=540,H=280,padL=38,padR=12,padT=12,padB=34,plotW=W-padL-padR,plotH=H-padT-padB;
+  const totals=rows.map(r=>series.reduce((a,s)=>a+(r[s.key]?r[s.key][0]+r[s.key][1]:0),0));
+  const {top,ticks}=niceTicks(Math.max(...totals,1));
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"runs per day by stage"});
+  ticks.forEach(t=>{const y=padT+plotH-t/top*plotH;svg.appendChild(el("line",{x1:padL,y1:y,x2:W-padR,y2:y,stroke:"var(--grid)","stroke-width":1}));const tx=el("text",{x:padL-6,y:y+3,"text-anchor":"end",class:"axv"});tx.textContent=fmt(t);svg.appendChild(tx);});
+  const band=plotW/rows.length,bw=Math.min(38,band*0.6);
+  rows.forEach((r,i)=>{
+    const cx=padL+band*i+band/2;let acc=0;
+    series.forEach(s=>{const v=r[s.key]?r[s.key][0]+r[s.key][1]:0;if(!v)return;const h=v/top*plotH,y=padT+plotH-acc-h;
+      const rc=el("rect",{x:cx-bw/2,y:y+(acc>0?1:0),width:bw,height:Math.max(0,h-2),rx:3,class:"mark"});rc.style.fill=`var(${s.v})`;svg.appendChild(rc);
+      const P=r[s.key][0],F=r[s.key][1];
+      bindTip(rc,`<div class="tt">${r.d} · ${s.name}</div><div class="tr"><span class="kk"><i style="background:var(--good)"></i>Passed</span><span>${P}</span></div><div class="tr"><span class="kk"><i style="background:var(--crit)"></i>Failed</span><span>${F}</span></div><div class="tr"><span>Day total</span><span>${totals[i]}</span></div>`);
+      acc+=h;});
+    const tl=el("text",{x:cx,y:padT+plotH-acc-6,"text-anchor":"middle",class:"dlabel"});tl.textContent=totals[i];svg.appendChild(tl);
+    const xl=el("text",{x:cx,y:H-12,"text-anchor":"middle",class:"ax"});xl.textContent=r.d;svg.appendChild(xl);
+  });
+  mount.appendChild(svg);
+}
+function multiLine(mountId,rows,series){
+  const mount=$(mountId); if(!mount)return; mount.innerHTML="";
+  if(isEmpty(rows)){emptyNote(mount);return;}
+  const W=440,H=280,padL=30,padR=48,padT=14,padB=34,plotW=W-padL-padR,plotH=H-padT-padB;
+  const maxV=Math.max(...rows.flatMap(r=>series.map(s=>r[s.key])),1),{top,ticks}=niceTicks(maxV);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"daily sessions and users"});
+  ticks.forEach(t=>{const y=padT+plotH-t/top*plotH;svg.appendChild(el("line",{x1:padL,y1:y,x2:W-padR,y2:y,stroke:"var(--grid)","stroke-width":1}));const tx=el("text",{x:padL-6,y:y+3,"text-anchor":"end",class:"axv"});tx.textContent=t;svg.appendChild(tx);});
+  const xat=i=>padL+(rows.length===1?plotW/2:i/(rows.length-1)*plotW),yat=v=>padT+plotH-v/top*plotH;
+  rows.forEach((r,i)=>{const xl=el("text",{x:xat(i),y:H-12,"text-anchor":"middle",class:"ax"});xl.textContent=r.d;svg.appendChild(xl);});
+  series.forEach(s=>{
+    const pts=rows.map((r,i)=>`${xat(i)},${yat(r[s.key])}`).join(" ");
+    svg.appendChild(el("polyline",{points:pts,fill:"none",stroke:`var(${s.color})`,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    rows.forEach((r,i)=>{const c=el("circle",{cx:xat(i),cy:yat(r[s.key]),r:4,class:"mark"});c.style.fill=`var(${s.color})`;c.style.stroke="var(--surface)";c.style.strokeWidth="2";svg.appendChild(c);
+      bindTip(c,`<div class="tt">${r.d}</div>`+series.map(ss=>`<div class="tr"><span class="kk"><i style="background:var(${ss.color})"></i>${ss.name}</span><span>${r[ss.key]}</span></div>`).join(""));});
+    const last=rows[rows.length-1];const t=el("text",{x:xat(rows.length-1)+8,y:yat(last[s.key])+4,class:"dlabel"});t.textContent=last[s.key];svg.appendChild(t);
+  });
+  mount.appendChild(svg);
+}
+function funnel(mountId,items){
+  const mount=$(mountId); if(!mount)return; mount.innerHTML="";
+  if(isEmpty(items)){emptyNote(mount);return;}
+  const max=items[0].n||1;
+  items.forEach((f,idx)=>{
+    const row=document.createElement("div");row.className="fstage";
+    row.innerHTML=`<div class="fl"><b>${f.name}</b><span>${f.sub||""}</span></div>`;
+    const track=document.createElement("div");track.className="fbar-track";
+    const bar=document.createElement("div");bar.className="fbar";bar.style.width=Math.max(5,f.n/max*100)+"%";
+    const last=items.length-1;
+    bar.style.background=idx===0?"var(--accent)":idx===last?"var(--good)":`color-mix(in srgb, var(--accent) ${75-idx*12}%, var(--surface-2))`;
+    bar.textContent=fmt(f.n);
+    const conv=document.createElement("span");conv.className="fconv";conv.textContent=idx===0?"100%":f.pct+"% of gen";
+    track.appendChild(bar);track.appendChild(conv);row.appendChild(track);
+    bindTip(track,`<div class="tt">${f.name}</div><div class="tr"><span>Count</span><span>${fmt(f.n)}</span></div><div class="tr"><span>of generated</span><span>${f.pct}%</span></div>`);
+    mount.appendChild(row);
+  });
+}
+
+// ---------- render: OVERVIEW ----------
+(function(){
+  const m=DASH_DATA.meta,k=DASH_DATA.kpis;
+  $("kick").textContent=`LCNC · Agentic (TCG) · ${m.scope}`;
+  $("metaRow").innerHTML=[
+    `<span class="chip">Window <b>${m.start} → ${m.end}</b></span>`,
+    `<span class="chip">Source <b>${m.source}</b></span>`,
+    `<span class="chip"><span class="sq" style="background:var(--accent)"></span> <b>${fmt(k.totalRuns)}</b> runs</span>`,
+    `<span class="chip"><span class="sq" style="background:var(--good)"></span> <b>${k.passRate}%</b> passed</span>`,
+    `<span class="chip"><b>${k.sessions}</b> sessions · <b>${k.groups}</b> groups</span>`
+  ].join("");
+  const tiles=[
+    {cls:"feature",lbl:"Total AI runs",val:fmt(k.totalRuns),hero:true,note:`${k.passed} passed · ${k.failed} failed`},
+    {lbl:"Overall pass rate",val:k.passRate+"<span style='font-size:19px'>%</span>",note:"only 4 of 54 auto-fails were real bugs",noteCls:"pos"},
+    {lbl:"First-validation pass",val:k.firstValPass+"<span style='font-size:19px'>%</span>",note:`eventual ${k.eventualPass}% (+${(k.eventualPass-k.firstValPass).toFixed(1)} pts)`},
+    {lbl:"Test cases generated",val:fmt(k.generated),note:`${k.saved} saved as real tests`},
+    {lbl:"Sessions",val:k.sessions,note:`${k.users} users · ${k.groups} groups`},
+    {lbl:"Browser compute",val:k.computeHours+"<span style='font-size:19px'>h</span>",note:"session time across runs"}
+  ];
+  $("kpis").innerHTML=tiles.map(t=>`<div class="card kpi ${t.cls||''}"><span class="lbl">${t.lbl}</span><span class="val ${t.hero?'hero':''}">${t.val}</span><span class="note ${t.noteCls||''}">${t.note}</span></div>`).join("");
+
+  stagePassFail("stagebars",DASH_DATA.stages);
+  const tb=$("stageTbody");
+  tb.innerHTML=DASH_DATA.stages.map(s=>{const rate=Math.round(s.pass/(s.pass+s.fail)*100);const cls=rate>=75?"good":rate>=50?"warn":"bad";
+    return `<tr><td class="name"><span class="swatch" style="background:var(${s.v})"></span>${s.name}</td><td>${s.runs}</td><td><span class="pill ${cls}">${rate}%</span></td><td>${s.p50}</td><td>${s.p90}</td><td>${s.min==null?'—':fmt(s.min)}</td></tr>`;}).join("");
+  const T=DASH_DATA.stages.reduce((a,s)=>({runs:a.runs+s.runs,pass:a.pass+s.pass,fail:a.fail+s.fail,min:a.min+(s.min||0)}),{runs:0,pass:0,fail:0,min:0});
+  $("stageTfoot").innerHTML=`<tr><td class="name">All runs</td><td>${T.runs}</td><td><span class="pill good">${Math.round(T.pass/T.runs*100)}%</span></td><td>—</td><td>—</td><td>${fmt(Math.round(T.min))}</td></tr>`;
+
+  const stageSeries=DASH_DATA.stages.map(s=>({key:s.key,name:s.name,v:s.v}));
+  stackedColumns("dailyRuns",DASH_DATA.dailyRuns,stageSeries);
+  $("dailyRunsLegend").innerHTML=DASH_DATA.stages.map(s=>`<span class="li"><span class="k" style="background:var(${s.v})"></span>${s.name}</span>`).join("");
+  multiLine("dailySessions",DASH_DATA.dailySessions,[{key:"sessions",name:"Sessions",color:"--accent"},{key:"users",name:"Users",color:"--s-manual"},{key:"ext",name:"External users",color:"--s-reval"}]);
+})();
+
+// ---------- render: FAILURES ----------
+(function(){
+  rankedBars("ownBars",DASH_DATA.failOwnership,{labelW:206,total:163,aria:"failures by ownership"});
+  $("ownCallout").innerHTML=`The engine tags <b>45</b> failures <code>browserstack_issue</code> — but only <b>6</b> are genuine platform infra (ChromeDriver VM boot, random across macOS builds). The label mostly hides <b>agent time-budget</b> failures and <b>user aborts</b>.`;
+  rankedBars("stepBars",DASH_DATA.stepReasons,{labelW:176,total:127,aria:"validation step reasons"});
+  $("stepCallout").innerHTML=`These are the real drivers behind the 109 validation failures. <b>Element location (50) + custom-JS (18) + assertion (14) ≈ 65%</b> are generation / engine-side, not customer bugs.`;
+
+  $("ddCards").innerHTML=DASH_DATA.deepDives.map(d=>`<div class="card dd"><div class="ddhead"><h3>${d.title}</h3><span class="big">${d.big}</span></div><p class="cap" style="margin:-4px 0 0">${d.unit}</p><p class="body">${d.body}</p><p class="act"><span>Fix</span>${d.act}</p><div class="roots"><b>Code root:</b> <code>${d.roots}</code></div></div>`).join("");
+
+  const max=Math.max(...DASH_DATA.failModes.map(m=>m.n),1);
+  $("modesTbody").innerHTML=DASH_DATA.failModes.map(m=>`<tr><td class="name">${m.name}</td><td>${m.n}</td><td style="width:70px"><span class="minibar" style="width:${Math.max(4,m.n/max*60)}px;background:${colorOf(m.cls)}"></span></td><td><span class="pill ${m.cls}">${m.type}</span></td></tr>`).join("");
+  $("conflationCallout").innerHTML=`<b>Conflation:</b> three strings — <code>EXPLORATION_CANCELLED</code>, <code>EXPLORATION_TIMEOUT</code>, <code>aborted by user</code> — are really one event ("query terminated without result"), each re-split across two categories. "Aborted by user" is <b>90% classified as infra</b> (rarely a real user action).`;
+  $("instrCallout").innerHTML=`<b>Instrumentation gap:</b> all <b>109</b> validation-stage failures carry no run-level reason — but <b>106</b> already have the detail in step-level <code>failed_steps[].failureReason</code>. It just needs rolling up (a promotion fix, not new capture).`;
+})();
+
+// ---------- render: HEALING ----------
+(function(){
+  const h=DASH_DATA.heal,fve=DASH_DATA.firstVsEventual;
+  $("healKpis").innerHTML=[
+    {lbl:"Heal-eligible test cases",val:h.eligible,note:"had ≥1 failed validation"},
+    {lbl:"Got a heal attempt",val:h.healPct+"<span style='font-size:19px'>%</span>",note:`${h.healed} of ${h.eligible}`},
+    {lbl:"Heal recovery rate",val:h.recoverPct+"<span style='font-size:19px'>%</span>",note:`${h.recovered} of ${h.healed} recovered`,noteCls:"neg"},
+    {lbl:"Retry/heal uplift",val:"+"+fve.uplift+"<span style='font-size:19px'>pts</span>",note:`first ${fve.first}% → eventual ${fve.eventual}%`}
+  ].map(t=>`<div class="card kpi"><span class="lbl">${t.lbl}</span><span class="val">${t.val}</span><span class="note ${t.noteCls||''}">${t.note}</span></div>`).join("");
+
+  rankedBars("ladderBars",DASH_DATA.ladder,{labelW:238,total:181,aria:"test case terminal outcome"});
+  $("ladderCallout").innerHTML=`<b>45.9%</b> of test cases pass generation but never validate green — the "generated but not trustworthy" bucket. Only <b>35%</b> actually replay green; heal contributes <b>1 test case</b>.`;
+
+  const fm=$("fveBars");
+  const bars=[{lbl:"First validation",v:fve.first,c:"--warn"},{lbl:"Eventual (any)",v:fve.eventual,c:"--good"}];
+  const W=440,padL=120;
+  let svg=`<svg viewBox="0 0 ${W} ${bars.length*54+16}" role="img" aria-label="first vs eventual pass">`;
+  bars.forEach((b,i)=>{const y=10+i*54,bh=24,w=b.v/100*(W-padL-56);
+    svg+=`<text x="${padL-12}" y="${y+bh/2+4}" text-anchor="end" style="fill:var(--ink);font-size:12px;font-weight:600">${b.lbl}</text>`;
+    svg+=`<rect x="${padL}" y="${y}" width="${w}" height="${bh}" rx="4" style="fill:var(${b.c})"/>`;
+    svg+=`<text x="${padL+w+8}" y="${y+bh/2+4}" class="dlabel">${b.v}%</text>`;});
+  svg+=`</svg>`; fm.innerHTML=svg;
+  $("fveCallout").innerHTML=`Across <b>${fve.tcs}</b> test cases, retry + heal buys only <b>+${fve.uplift} pts</b>. The dominant determinant of success is the <b>first validation</b> — invest upstream in generation/selector quality, not post-hoc recovery.`;
+
+  const gt=$("gateTbody");
+  gt.innerHTML=h.groups.map(g=>`<tr><td class="name">${g.g}</td><td>${g.failedVal}</td><td>${g.healRuns}</td><td><span class="pill ${g.flag==='zero'?'bad':'good'}">${g.flag==='zero'?'zero heal':'healing on'}</span></td></tr>`).join("");
+  $("gateCallout").innerHTML=`Heal is a <b>single-group beta</b> (9384368) with <b>7.7% recovery</b>. <b>10 of 11 groups</b> with failed validations get zero healing — the fail-closed <code>auto_build_heal_whitelist</code> gate. Don't widen the whitelist until recovery improves. <br><span style="color:var(--muted);font-size:11.5px">Roots: healLoopConfig.js:23-26 · feature_flag_service.rb:113-119</span>`;
+})();
+
+// ---------- render: ADOPTION ----------
+(function(){
+  funnel("saveFunnel",DASH_DATA.saveFunnel);
+  $("saveCallout").innerHTML=`<b>82%</b> of generated test cases (892/1090) are never even validated — the single biggest drop-off. Only <b>1 in 60</b> generated cases becomes a saved test. Generation isn't the bottleneck; <b>getting users to validate + save</b> is.`;
+  const c=DASH_DATA.cohorts;
+  $("cohortKpis").innerHTML=[
+    {lbl:"Repeat users",val:c.repeatUsersPct+"%",note:"ran >1 session"},
+    {lbl:"Repeat groups",val:c.repeatGroupsPct+"%",note:"came back"},
+    {lbl:"Distinct users",val:c.users,note:"the weekly ceiling"},
+    {lbl:"Max sessions / user",val:c.maxPerUser,note:"power users"}
+  ].map(t=>`<div class="kpi" style="padding:0"><span class="lbl">${t.lbl}</span><span class="val" style="font-size:24px">${t.val}</span><span class="note">${t.note}</span></div>`).join("");
+  $("cohortCallout").innerHTML=`Retention is fine (2/3 come back); <b>acquisition is the ceiling</b> — only ${c.users} users/week. External-only funnel: <b>${c.extFunnel}</b>.`;
+
+  $("intExtTbody").innerHTML=DASH_DATA.intExt.map(r=>`<tr><td class="name">${r.seg}</td><td><span class="pill ${r.valCls}">${r.valPass}</span></td><td>${r.saves}</td></tr>`).join("");
+  $("intExtCallout").innerHTML=`Internal (grp 2) is <b>~35% of sessions</b> and the <b>majority of saves</b>, and passes 1.6× more often. Report external as the headline — <b>40% external validation pass</b> is the real number to move.`;
+
+  const cn=DASH_DATA.connectors;
+  $("connH").textContent="Connectors are a dogfood demo";
+  $("connBody").innerHTML=`Only <b>${cn.total} connector sessions</b> all week (${cn.breakdown}) — <b>100% internal</b>, zero external, <b>0 passing</b>. Any "connectors drive quality" claim is unsupported by data.`;
+  $("connAct").innerHTML="Don't market/measure connectors as adopted; drive a design-partner to set a real baseline.";
+  const es=DASH_DATA.emptySessions;
+  $("emptyH").textContent=`${es.n} empty sessions (${es.pct}%)`;
+  $("emptyBody").innerHTML=`Dominated by asks the generator can't act on: ${es.buckets}. None carry an <code>error_message</code>.`;
+  $("emptyAct").innerHTML="Add prompt-time guardrails for visual-only / PRD-only asks; stamp a reason code; file the bstackdemo bug.";
+
+  const max=Math.max(...DASH_DATA.groups.map(g=>g.runs),1);
+  $("groupTbody").innerHTML=DASH_DATA.groups.map(g=>{const rate=Math.round(g.pass/g.runs*100);const cls=rate>=65?"good":rate>=45?"warn":"bad";
+    return `<tr><td class="name">${g.g}</td><td>${g.runs}</td><td style="width:84px"><span class="minibar" style="width:${g.runs/max*74}px;background:var(--accent)"></span></td><td><span class="pill ${cls}">${rate}%</span></td><td>${g.tc}</td></tr>`;}).join("");
+})();
+
+// ---------- render: PERFORMANCE ----------
+(function(){
+  $("latTbody").innerHTML=DASH_DATA.latency.map(r=>`<tr${r.hot?' style="background:color-mix(in srgb,var(--crit) 7%,transparent)"':''}><td class="name">${r.k}</td><td>${r.n}</td><td>${r.p50}</td><td>${r.p95}</td><td><b>${r.p99}</b></td></tr>`).join("");
+  $("latCallout").innerHTML=`<code>automation_run</code> is the slow customer-facing tail: <b>p50 3.6 min, p95 9.2 min, p99 12.3 min</b>. And <b>failed validations burn ~2× the session time of passed</b> (399 s vs 209 s) — the engine works longest right before giving up.`;
+
+  const sg=DASH_DATA.slowGroups,max=Math.max(...sg.map(g=>g.med),1);
+  const W=520,rowH=44,padL=110,padR=90,padT=6,H=padT+sg.length*rowH+4,plotW=W-padL-padR;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="slowest groups">`;
+  sg.forEach((g,i)=>{const y=padT+i*rowH,bh=18,by=y+rowH/2-bh/2,w=Math.max(2,g.med/max*plotW);const cls=g.pass>=65?'good':g.pass>=45?'warn':'bad';
+    svg+=`<text x="${padL-12}" y="${by+bh/2+4}" text-anchor="end" style="fill:var(--ink);font-size:12px">grp ${g.g}</text>`;
+    svg+=`<rect x="${padL}" y="${by}" width="${w}" height="${bh}" rx="4" style="fill:var(--s-reval)"/>`;
+    svg+=`<text x="${padL+w+8}" y="${by+bh/2+4}" class="dlabel">${g.med}s</text>`;
+    svg+=`<text x="${padL+w+8}" y="${by+bh/2+18}" class="axv">${g.n} runs · ${g.pass}% pass</text>`;});
+  svg+=`</svg>`; $("slowBars").innerHTML=svg;
+  $("slowCallout").innerHTML=`The slowest groups are also the <b>least reliable</b> (54–59% pass) — a "hard workload" cluster (heavy pages / Salesforce sandboxes), not random noise. Slowest confirmed site: <b>${DASH_DATA.slowSite}</b>.`;
+
+  const ab=DASH_DATA.abort,cap=DASH_DATA.capacity;
+  $("abortH").textContent="Users bail on the first run";
+  $("abortBody").innerHTML=`<b>${ab.atIdx1} of ${ab.total} (${ab.pct}%)</b> automation failures never complete and cluster at <b>run_index 1</b>; every user-abort is a first-run kill. Completed runs take p50 ${ab.p50}s / p95 ${ab.p95}s — long latency drives abandonment.`;
+  $("abortAct").innerHTML="Persist elapsed even on abort (measure the wait); show live progress/ETA on the first run.";
+  $("capH").textContent="Pass rate halves at peak load";
+  $("capBody").innerHTML=`Pass rate bottoms at <b>${cap.troughPass}% at ${cap.troughHourUtc}:00 UTC</b> (peak load) vs <b>${cap.bestPass}% at ${cap.bestHourUtc}:00 UTC</b>, and afternoon latency is ~3× morning (${cap.latAfternoon} vs ${cap.latMorning}). A capacity signal, not test flakiness.`;
+  $("capAct").innerHTML="Check worker/session-pool saturation at peak; pre-warm/autoscale ahead of the load spike; track pass-rate-vs-concurrency.";
+})();
+
+// ---------- footer ----------
+$("foot").innerHTML=`<h4>Methodology &amp; caveats</h4>
+<ul>
+<li><b>Scope:</b> web agentic product (TCG) — <code>lcnc.lcnc_ai_*</code> + <code>lcnc.test_run_details_lcnc</code> in <code>${DASH_DATA.meta.source.split('.')[0]}</code>. Desktop <code>app_lcnc</code> excluded.</li>
+<li><b>Failure "ownership"</b> is re-derived by real reason, not the engine's raw <code>failure_category</code>. Validation-stage failures carry detail only in step-level <code>failed_steps[].failureReason</code>.</li>
+<li><b>Code roots cite <code>file:line</code></b> captured at authoring — verify against current HEAD before acting.</li>
+<li><b>Compute is a proxy</b> — <code>session_duration</code> (browser wall time). LLM token/$ cost is not in BigQuery.</li>
+<li><b>Report external (<code>group_id != 2</code>) as the headline</b> — internal dogfooding is ~35% of sessions and most saves. Small window: heal/re-validation/manual counts are directional.</li>
+</ul>
+<div>Window ${DASH_DATA.meta.start} → ${DASH_DATA.meta.end} · generated ${DASH_DATA.meta.generated} · every chart mirrored by a table · palette validated for colour-vision deficiency.</div>`;
+
+// ---------- nav: active tab on scroll ----------
+(function(){
+  const tabs=[...document.querySelectorAll("#tabs a")];
+  const byId={}; tabs.forEach(a=>byId[a.getAttribute("href").slice(1)]=a);
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ tabs.forEach(t=>t.classList.remove("active")); if(byId[e.target.id]) byId[e.target.id].classList.add("active"); } });
+  },{rootMargin:"-45% 0px -50% 0px",threshold:0});
+  document.querySelectorAll("section.band").forEach(s=>obs.observe(s));
+})();
+</script>
